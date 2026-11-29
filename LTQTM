@@ -2,7 +2,7 @@
 1.1. Khái niệm và Vai trò của Quản trị mạng
 ▪ Định nghĩa: Quản trị mạng (Network Administration/Management) là việc sử dụng các công cụ, ứng dụng và thiết bị chuyên dụng để giám sát, điều khiển và duy trì hoạt động ổn định của hệ thống mạng.
 ▪ Vị trí trong vòng đời mạng: Sau giai đoạn thiết kế và triển khai ban đầu, công tác quản trị tập trung đảm bảo vận hành thông suốt hàng ngày, phát hiện và xử lý sự cố kịp thời, bảo đảm an ninh và hoạch định nâng cấp, mở rộng hạ tầng về sau.
-▪ Tính cấp thiết: Khi quy mô mạng mở rộng (kết nối LAN/WAN, liên mạng từ xa, đa dạng thiết bị và giao thức), việc quản trị tập trung là bắt buộc để duy trì chất lượng dịch vụ và tính sẵn sàng.
+▪ Tính cấp thiết: Khi quy mô mạng mở rộng (kết nối LAN/WAN, liên mạng từ xa, đa dạng thiết bị và giao thức), việc quản trị tập trung là bắt buộc để duy trì chất lượng dịch vụ và tính sẵn sàng. 
 1.2. Năm lĩnh vực chức năng quản trị mạng theo chuẩn ISO (FCAPS)
 Tổ chức Tiêu chuẩn Quốc tế (ISO) phân chia công tác quản trị mạng thành 5 lĩnh vực chức năng cốt lõi:
 Lĩnh vực: 1. Quản lý lỗi (Fault Management): Là lĩnh vực phức tạp nhất, triển khai xuyên suốt mọi thành phần nhằm phát hiện, ghi nhận, cảnh báo và tự động khắc phục sự cố để giảm thiểu thời gian chết (downtime).. Quy trình thực hiện tiêu chuẩn: 1) Xác định triệu chứng và cô lập nguyên nhân gốc rễ. 2) Khắc phục lỗi và kiểm tra khôi phục trạng thái. 3) Ghi log lỗi và giải pháp vào cơ sở tri thức.
