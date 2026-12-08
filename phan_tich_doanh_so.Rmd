@@ -1,0 +1,334 @@
+---
+title: "Phân tích doanh số tuần theo cửa hàng và ngành hàng"
+date: "`r format(Sys.Date(), '%d/%m/%Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    theme: flatly
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 9, fig.height = 4.8)
+# Cài gói nếu thiếu
+pkgs <- c("readr", "dplyr", "tidyr", "ggplot2", "scales", "lubridate", "ranger", "knitr")
+thieu <- pkgs[!pkgs %in% rownames(installed.packages())]
+if (length(thieu)) install.packages(thieu, repos = "https://cloud.r-project.org")
+```
+
+```{r libs}
+library(readr)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(scales)
+library(lubridate)
+library(ranger)
+library(knitr)
+
+theme_set(theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank()))
+mau <- "#2a78d6"
+```
+
+# Đọc dữ liệu
+
+File `train.csv` cần nằm cùng thư mục với file Rmd này.
+
+```{r doc}
+raw <- read_csv("train.csv",
+                col_types = cols(Store = col_integer(), Dept = col_integer(),
+                                 Date = col_date(), Weekly_Sales = col_double(),
+                                 IsHoliday = col_logical()))
+kable(head(raw))
+```
+
+# Kiểm tra cấu trúc và giá trị thiếu
+
+```{r cau-truc}
+glimpse(raw)
+summary(raw)
+```
+
+```{r thieu}
+# Giá trị thiếu theo cột
+raw %>%
+  summarise(across(everything(), ~ sum(is.na(.)))) %>%
+  pivot_longer(everything(), names_to = "Cot", values_to = "So_NA") %>%
+  kable()
+```
+
+```{r chat-luong}
+tibble(
+  Kiem_tra = c("Số dòng", "Số cửa hàng", "Số ngành hàng", "Số tuần",
+               "Dòng trùng (Store, Dept, Date)", "Doanh số âm", "Doanh số bằng 0"),
+  Gia_tri = c(nrow(raw), n_distinct(raw$Store), n_distinct(raw$Dept), n_distinct(raw$Date),
+              sum(duplicated(raw[, c("Store", "Dept", "Date")])),
+              sum(raw$Weekly_Sales < 0), sum(raw$Weekly_Sales == 0))
+) %>% kable()
+
+# Chuỗi Store-Dept không đủ số tuần (thiếu dòng, khác với NA)
+do_phu <- raw %>% count(Store, Dept, name = "So_tuan")
+tong_tuan <- n_distinct(raw$Date)
+cat("Số chuỗi Store-Dept:", nrow(do_phu),
+    "| Chuỗi không đủ", tong_tuan, "tuần:", sum(do_phu$So_tuan < tong_tuan))
+```
+
+# Làm sạch dữ liệu
+
+Quy tắc áp dụng:
+
+* Bỏ dòng thiếu khóa hoặc doanh số, bỏ dòng trùng (để code vẫn đúng khi dữ liệu thay đổi).
+* Doanh số âm nhiều khả năng là hàng trả lại (giả định). Tạo cột `Sales` đưa các giá trị này về 0, **giữ nguyên** `Weekly_Sales` để đối chiếu.
+* **Không** loại giá trị lớn, vì đỉnh doanh số mùa lễ là tín hiệu thật.
+* Không tự điền các tuần bị thiếu, vì không biết là không bán hay không ghi nhận.
+
+```{r lam-sach}
+clean <- raw %>%
+  drop_na(Store, Dept, Date, Weekly_Sales) %>%
+  distinct(Store, Dept, Date, .keep_all = TRUE) %>%
+  mutate(La_tra_hang = Weekly_Sales < 0,
+         Sales = pmax(Weekly_Sales, 0)) %>%
+  arrange(Store, Dept, Date)
+
+cat("Số dòng trước:", nrow(raw), "| sau:", nrow(clean),
+    "| số giá trị âm đưa về 0:", sum(clean$La_tra_hang))
+```
+
+# Biến đổi dữ liệu
+
+```{r bien-doi}
+data <- clean %>%
+  mutate(
+    Nam   = year(Date),
+    Thang = month(Date),
+    Tuan  = isoweek(Date),
+    Ngay_le = case_when(
+      !IsHoliday  ~ "Tuần thường",
+      Thang == 2  ~ "Super Bowl",
+      Thang == 9  ~ "Labor Day",
+      Thang == 11 ~ "Thanksgiving",
+      Thang == 12 ~ "Giáng sinh",
+      TRUE        ~ "Lễ khác"
+    ),
+    Store = factor(Store),
+    Dept  = factor(Dept),
+    Log_Sales = log1p(Sales)
+  )
+glimpse(data)
+```
+
+# Phân tích (group_by, summarise)
+
+## Theo năm
+
+Năm 2010 bắt đầu từ tháng 2 và năm 2012 kết thúc ở tháng 10, nên không so tổng cả năm. Bảng dưới chỉ so cùng giai đoạn (tuần ISO 5 đến 43).
+
+```{r theo-nam}
+data %>%
+  filter(between(Tuan, 5, 43)) %>%
+  group_by(Nam) %>%
+  summarise(So_tuan = n_distinct(Date),
+            Tong = sum(Sales),
+            TB_tuan = Tong / So_tuan, .groups = "drop") %>%
+  mutate(Tang_truong = percent(TB_tuan / lag(TB_tuan) - 1, accuracy = 0.1),
+         across(c(Tong, TB_tuan), comma)) %>%
+  kable()
+```
+
+## Theo cửa hàng và ngành hàng
+
+```{r theo-store}
+store_sum <- data %>%
+  group_by(Store) %>%
+  summarise(Tong = sum(Sales), TB = mean(Sales), Trung_vi = median(Sales), .groups = "drop") %>%
+  arrange(desc(Tong))
+
+kable(head(store_sum, 10), format.args = list(big.mark = ","), digits = 0,
+      caption = "10 cửa hàng doanh số cao nhất")
+
+dept_sum <- data %>%
+  group_by(Dept) %>%
+  summarise(Tong = sum(Sales), TB = mean(Sales), .groups = "drop") %>%
+  mutate(Ty_trong = Tong / sum(Tong)) %>%
+  arrange(desc(Tong))
+
+dept_sum %>% head(10) %>%
+  mutate(across(c(Tong, TB), ~ comma(., accuracy = 1)), Ty_trong = percent(Ty_trong, 0.1)) %>%
+  kable(caption = "10 ngành hàng doanh số cao nhất")
+```
+
+## Ảnh hưởng của ngày lễ
+
+So sánh **tổng doanh số toàn hệ thống mỗi tuần**, tránh lệch do số dòng mỗi tuần khác nhau.
+
+```{r theo-le}
+tuan_sum <- data %>%
+  group_by(Date, Ngay_le) %>%
+  summarise(Tong = sum(Sales), .groups = "drop")
+
+le_sum <- tuan_sum %>%
+  group_by(Ngay_le) %>%
+  summarise(So_tuan = n(), TB_tuan = mean(Tong), .groups = "drop") %>%
+  mutate(So_voi_tuan_thuong = TB_tuan / TB_tuan[Ngay_le == "Tuần thường"] - 1) %>%
+  arrange(desc(TB_tuan))
+
+le_sum %>%
+  mutate(TB_tuan = comma(TB_tuan, accuracy = 1),
+         So_voi_tuan_thuong = percent(So_voi_tuan_thuong, 0.1)) %>%
+  kable()
+
+tuan_sum %>% slice_max(Tong, n = 5) %>%
+  mutate(Tong = comma(Tong, accuracy = 1)) %>%
+  kable(caption = "5 tuần doanh số cao nhất")
+```
+
+Lưu ý: cờ `IsHoliday` đánh dấu tuần Giáng sinh là tuần kết thúc cuối tháng 12, trong khi đợt mua sắm cao điểm diễn ra **trước** đó. Xem bảng 5 tuần cao nhất.
+
+# Trực quan hóa
+
+```{r xu-huong}
+tuan_sum %>%
+  ggplot(aes(Date, Tong)) +
+  geom_line(colour = mau, linewidth = 0.8) +
+  geom_point(data = ~ filter(.x, Ngay_le != "Tuần thường"), colour = "#eb6834", size = 2.5) +
+  scale_y_continuous(labels = label_number(scale = 1e-6, suffix = "M")) +
+  labs(title = "Tổng doanh số theo tuần (chấm cam: tuần lễ)", x = NULL, y = "Doanh số")
+```
+
+```{r top-store}
+store_sum %>% head(10) %>%
+  ggplot(aes(Tong, reorder(Store, Tong))) +
+  geom_col(fill = mau, width = 0.7) +
+  scale_x_continuous(labels = label_number(scale = 1e-6, suffix = "M")) +
+  labs(title = "10 cửa hàng doanh số cao nhất", x = "Tổng doanh số", y = "Cửa hàng")
+```
+
+```{r top-dept}
+dept_sum %>% head(10) %>%
+  ggplot(aes(Tong, reorder(Dept, Tong))) +
+  geom_col(fill = mau, width = 0.7) +
+  scale_x_continuous(labels = label_number(scale = 1e-6, suffix = "M")) +
+  labs(title = "10 ngành hàng doanh số cao nhất", x = "Tổng doanh số", y = "Ngành hàng")
+```
+
+```{r le-plot}
+ggplot(le_sum, aes(TB_tuan, reorder(Ngay_le, TB_tuan))) +
+  geom_col(fill = mau, width = 0.7) +
+  scale_x_continuous(labels = label_number(scale = 1e-6, suffix = "M")) +
+  labs(title = "Doanh số trung bình một tuần theo loại tuần", x = "Doanh số", y = NULL)
+```
+
+```{r phan-phoi}
+ggplot(data, aes(Sales + 1)) +
+  geom_histogram(bins = 60, fill = mau) +
+  scale_x_log10(labels = label_comma()) +
+  scale_y_continuous(labels = label_comma()) +
+  labs(title = "Phân phối doanh số tuần (thang log)", x = "Sales + 1", y = "Số dòng")
+```
+
+# Xây dựng mô hình
+
+**Mục tiêu:** dự báo doanh số tuần của từng cặp cửa hàng - ngành hàng.
+
+**Cách chia:** theo thời gian, 12 tuần cuối làm tập kiểm tra. Không chia ngẫu nhiên vì sẽ để lộ thông tin tương lai.
+
+**Biến chính:** doanh số cùng tuần năm trước (`Lag52`) và mức trung bình lịch sử của chuỗi (chỉ tính trên dữ liệu trước giai đoạn kiểm tra).
+
+```{r dac-trung}
+moc <- max(data$Date) - weeks(12)
+
+lag52 <- data %>% transmute(Store, Dept, Date = Date + days(364), Lag52 = Sales)
+
+tb_chuoi <- data %>%
+  filter(Date <= moc) %>%
+  group_by(Store, Dept) %>%
+  summarise(TB_chuoi = mean(Sales), .groups = "drop")
+
+tb_chung <- mean(data$Sales[data$Date <= moc])
+
+md <- data %>%
+  left_join(lag52, by = c("Store", "Dept", "Date")) %>%
+  left_join(tb_chuoi, by = c("Store", "Dept")) %>%
+  filter(Date >= min(data$Date) + days(364)) %>%   # cần đủ 1 năm lịch sử
+  mutate(Co_lag = as.integer(!is.na(Lag52)),
+         TB_chuoi = coalesce(TB_chuoi, tb_chung),
+         Lag52 = coalesce(Lag52, TB_chuoi))
+
+train <- filter(md, Date <= moc)
+test  <- filter(md, Date > moc)
+cat("Train:", nrow(train), "dòng,", format(min(train$Date)), "đến", format(max(train$Date)),
+    "\nTest: ", nrow(test), "dòng,", format(min(test$Date)), "đến", format(max(test$Date)))
+```
+
+## Huấn luyện
+
+```{r mo-hinh}
+# 1) Hồi quy tuyến tính trên thang log
+m_lm <- lm(Log_Sales ~ log1p(Lag52) + log1p(TB_chuoi) + Co_lag + IsHoliday + factor(Thang),
+           data = train)
+
+# 2) Random Forest
+set.seed(42)
+m_rf <- ranger(Log_Sales ~ Store + Dept + Tuan + Thang + IsHoliday + Lag52 + TB_chuoi + Co_lag,
+               data = train, num.trees = 100, mtry = 4, min.node.size = 5,
+               respect.unordered.factors = "order", importance = "impurity", seed = 42)
+
+summary(m_lm)
+```
+
+## Đánh giá
+
+`WMAE` là sai số tuyệt đối trung bình có trọng số, tuần lễ tính trọng số 5. Mô hình cơ sở là lấy luôn doanh số cùng tuần năm trước; một mô hình chỉ đáng dùng nếu tốt hơn mức này.
+
+```{r danh-gia}
+du_bao <- test %>%
+  mutate(`Cơ sở (năm trước)` = Lag52,
+         `Hồi quy tuyến tính` = pmax(expm1(predict(m_lm, test)), 0),
+         `Random Forest` = pmax(expm1(predict(m_rf, test)$predictions), 0))
+
+ket_qua <- du_bao %>%
+  pivot_longer(c(`Cơ sở (năm trước)`, `Hồi quy tuyến tính`, `Random Forest`),
+               names_to = "Mo_hinh", values_to = "Du_bao") %>%
+  group_by(Mo_hinh) %>%
+  summarise(
+    MAE  = mean(abs(Sales - Du_bao)),
+    WMAE = weighted.mean(abs(Sales - Du_bao), ifelse(IsHoliday, 5, 1)),
+    RMSE = sqrt(mean((Sales - Du_bao)^2)),
+    R2   = 1 - sum((Sales - Du_bao)^2) / sum((Sales - mean(Sales))^2),
+    .groups = "drop") %>%
+  arrange(WMAE)
+
+kable(ket_qua, digits = c(0, 0, 0, 0, 4), format.args = list(big.mark = ","))
+```
+
+```{r quan-trong}
+tibble(Bien = names(m_rf$variable.importance), Do_quan_trong = m_rf$variable.importance) %>%
+  ggplot(aes(Do_quan_trong, reorder(Bien, Do_quan_trong))) +
+  geom_col(fill = mau, width = 0.7) +
+  labs(title = "Mức độ quan trọng của biến (Random Forest)", x = "Impurity", y = NULL)
+```
+
+```{r thuc-te-du-bao}
+du_bao %>%
+  group_by(Date) %>%
+  summarise(across(c(Sales, `Random Forest`), sum)) %>%
+  rename(`Thực tế` = Sales) %>%
+  pivot_longer(-Date, names_to = "Loai", values_to = "Tong") %>%
+  ggplot(aes(Date, Tong, colour = Loai)) +
+  geom_line(linewidth = 0.9) + geom_point(size = 2) +
+  scale_colour_manual(values = c("Thực tế" = mau, "Random Forest" = "#eb6834")) +
+  scale_y_continuous(labels = label_number(scale = 1e-6, suffix = "M")) +
+  labs(title = "Thực tế và dự báo trên 12 tuần kiểm tra", x = NULL, y = "Tổng doanh số", colour = NULL)
+```
+
+## Kết luận
+
+Mô hình có WMAE thấp nhất là **`r ket_qua$Mo_hinh[1]`** (WMAE = `r comma(ket_qua$WMAE[1], accuracy = 1)`).
+
+**Giới hạn:**
+
+* Tập kiểm tra không có Thanksgiving và Giáng sinh, nên chưa biết mô hình dự báo mùa cao điểm tốt đến đâu.
+* Mô hình tuyến tính và Random Forest dự báo trên thang log rồi đổi ngược, dễ dự báo hơi thấp so với giá trị trung bình.
+* Chỉ có doanh số và cờ ngày lễ. Thêm khuyến mãi, giá, thời tiết hoặc loại cửa hàng có thể cải thiện.
