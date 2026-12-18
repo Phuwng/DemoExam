@@ -1,0 +1,54 @@
+1. Kiến trúc và các mô hình lớp IoT
+1.1. Mô hình 3 lớp (Cơ bản và phổ biến nhất)
+•	Lớp Nhận thức / Thiết bị (Perception / Device Layer): Chứa cảm biến, cơ cấu chấp hành, thẻ RFID... để thu thập dữ liệu vật lý.
+•	Lớp Mạng (Network Layer): Kết nối và truyền tải dữ liệu giữa thiết bị với máy chủ hoặc đám mây.
+•	Lớp Ứng dụng (Application Layer): Cung cấp giao diện và dịch vụ trực tiếp cho người dùng (nhà thông minh, y tế, nông nghiệp...).
+1.2. Mô hình 4 lớp và 5 lớp
+•	Mô hình 4 lớp: Bổ sung thêm Lớp Hỗ trợ / Trung gian (Support / Middleware Layer) giữa Lớp Mạng và Lớp Ứng dụng để lưu trữ, xử lý Cloud Computing và Big Data.
+•	Mô hình 5 lớp: Gồm Lớp Nhận thức → Lớp Truyền tải (Transport) → Lớp Xử lý (Processing) → Lớp Ứng dụng (Application) → Lớp Kinh doanh (Business Layer - quản lý mô hình kinh doanh, lợi nhuận, quyền riêng tư).
+1.3. Mô hình tham chiếu IoT 7 lớp (IoT World Forum)
+Lớp	Tên lớp	Vai trò chính
+Lớp 1	Thiết bị vật lý & bộ điều khiển	Cảm biến, cơ cấu chấp hành, thiết bị biên.
+Lớp 2	Kết nối (Connectivity)	Giao tiếp và truyền dẫn dữ liệu (Wi-Fi, ZigBee, BLE, Ethernet...).
+Lớp 3	Điện toán biên (Edge Computing)	Phân tích, lọc và xử lý dữ liệu sơ bộ gần thiết bị.
+Lớp 4	Tích lũy dữ liệu (Data Accumulation)	Lưu trữ dữ liệu từ trạng thái chuyển động sang trạng thái nghỉ.
+Lớp 5	Trừu tượng hóa dữ liệu (Data Abstraction)	Tổng hợp, chuẩn hóa và truy xuất dữ liệu từ nhiều nguồn.
+Lớp 6	Ứng dụng (Application)	Báo cáo, phân tích, điều khiển và giao diện người dùng.
+Lớp 7	Cộng tác & quy trình (Collaboration & Processes)	Con người và quy trình nghiệp vụ ra quyết định từ dữ liệu.
+
+2. Các giao thức trong IoT và IPv6
+Nhóm giao thức	Ví dụ tiêu biểu	Chức năng chính
+Tầng Ứng dụng (Application)	MQTT, CoAP, AMQP, DDS, XMPP	Truyền tải thông điệp dữ liệu ứng dụng giữa các thiết bị IoT.
+Cơ sở hạ tầng (Infrastructure)	IEEE 802.15.4, 6LoWPAN, LTE-A	Kết nối tầng vật lý, liên kết dữ liệu, định tuyến và truyền gói tin.
+Khám phá dịch vụ (Service Discovery)	mDNS (Multicast DNS)	Phân giải tên miền cục bộ, tự tìm kiếm thiết bị trong mạng nội bộ.
+2.1. So sánh BLE, ZigBee và EPCglobal
+•	Tốc độ & Băng tần BLE: BLE (Bluetooth Low Energy) hỗ trợ tốc độ dữ liệu cao hơn EPCglobal (BLE ~1–2 Mbps vs EPCglobal ~40–640 kbps). BLE hoạt động ở băng tần ISM 2,4 GHz (không phải 100 MHz).
+•	Năng lượng & Truy cập kênh BLE: BLE tiêu thụ năng lượng hiệu quả hơn ZigBee trong các tác vụ truyền gói ngắn và sử dụng phương pháp truy cập đường truyền TDMA (Đa truy cập phân chia theo thời gian).
+2.2. Đặc điểm của IPv6 trong IoT
+•	Không gian địa chỉ rộng lớn: Địa chỉ 128-bit (cung cấp 2^128 địa chỉ), lớn hơn rất nhiều so với 32-bit của IPv4.
+•	3 loại địa chỉ: IPv6 sử dụng Unicast, Multicast và Anycast (đã LOẠI BỎ hoàn toàn địa chỉ Broadcast).
+•	Tiêu đề (Header) đơn giản: Kích thước cố định 40 byte, giảm số trường thông tin giúp router xử lý nhanh hơn.
+•	Bảo mật tốt hơn: Tích hợp sẵn giao thức IPsec ở tầng mạng.
+3. Cảm biến, Cơ cấu chấp hành và Công nghệ nền tảng
+3.1. Phân biệt Cảm biến (Sensor) và Cơ cấu chấp hành (Actuator)
+•	Cảm biến (Sensor): Thiết bị quan sát một hoặc nhiều thuộc tính của thực thể vật lý và chuyển đổi chúng thành thông tin/tín hiệu.
+•	Cơ cấu chấp hành (Actuator): Thiết bị có thể thay đổi một hoặc nhiều thuộc tính của thực thể vật lý để đáp ứng với thông tin điều khiển nhận được (động cơ, van, rơ-le...). Phân loại theo nguồn năng lượng (điện, thủy lực, khí nén).
+•	Lưu ý hệ thống: Một hệ thống IoT chỉ giám sát (như trạm quan trắc thời tiết) có thể không cần cơ cấu chấp hành.
+3.2. Tiêu chuẩn cảm biến tốt: Độ nhạy vs Độ phân giải
+•	Tính không xâm lấn: Không sửa đổi hiện tượng đo trong quá trình đo.
+•	Tính chọn lọc cao: Không nhạy và không có độ phân giải cao với các hiện tượng vật lý khác ngoài đại lượng cần đo.
+•	Độ nhạy (Sensitivity): Tỷ lệ thay đổi giữa đầu ra và đầu vào (ΔĐầu ra / ΔĐầu vào). Ví dụ: LM35 có độ nhạy 10 mV/°C.
+•	Độ phân giải (Resolution): Mức thay đổi nhỏ nhất của đại lượng vật lý mà cảm biến/ADC phát hiện được. Ví dụ: ADC 10-bit trên Arduino Uno (0–5V) có độ phân giải 5V/1023 ≈ 4,88 mV.
+3.3. Hệ điều hành, Ngữ nghĩa (EXI) & Công nghệ ảnh hưởng đến IoT
+•	Hệ điều hành IoT: TinyOS, Contiki (nhẹ, cho nút cảm biến WSN) và Android (thiết bị cấu hình cao). Lưu ý: FPGA là phần cứng (vi mạch bán dẫn tái cấu hình), KHÔNG phải hệ điều hành.
+•	Ngữ nghĩa (Semantics) – EXI: Khuyến nghị Trao đổi XML hiệu quả (Efficient XML Interchange) chuyển đổi thông điệp XML sang dạng XML nhị phân (binary XML) để giảm băng thông và kích thước lưu trữ.
+•	Công nghệ nền tảng: Điện toán đám mây (Cloud Computing), Trí tuệ nhân tạo (AI/AIoT) và Công nghệ vật liệu nano (IoNT) ảnh hưởng mạnh mẽ đến sự phát triển của IoT; trong khi Truyền thông đa phương tiện ít ảnh hưởng nhất.
+4. Kiến thức lập trình Arduino cốt lõi
+Nhóm / Thư viện	Hàm / Câu lệnh chuẩn	Chức năng & Lưu ý
+Digital I/O	pinMode(), digitalWrite(), digitalRead()	Chỉ có 3 hàm chuẩn. Không tồn tại digitalSerial().
+Thời gian	delay(1000)	Tạm dừng chương trình theo đơn vị mili-giây (1000 ms = 1 giây). Tham số là số nguyên unsigned long.
+Ánh xạ giá trị	map(sensorValue, 0, 1023, 0, 255)	Chuyển đổi dải giá trị từ 0–1023 (ADC 10-bit) sang dải 0–255 (PWM 8-bit).
+Giao tiếp Serial	Serial.begin(9600)	Khởi tạo truyền Serial với tốc độ baud 9600 bps.
+In dữ liệu Serial	Serial.print() / Serial.println()	In giá trị dạng ký tự ASCII lên Serial Monitor (khác Serial.write() gửi byte nhị phân thô).
+Động cơ Servo (<Servo.h>)	myservo.attach(9);	Gắn đối tượng servo đã khởi tạo vào chân tín hiệu số 9. Dùng myservo.write(angle) để quay góc.
+Hồng ngoại (<IRremote.h>)	irrecv.enableIRIn();	Bật cảm biến thu hồng ngoại trong setup(). Dùng irrecv.resume() sau khi giải mã.
